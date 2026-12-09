@@ -57,8 +57,8 @@
 
 ### Reactions and Comments
 
-[21-Nov-26] Read the requirements and conceptualize the design 
-[21-Nov-26] I added ReactionType in constants.py. It allows only like and dislike. 
+[21-Nov-26] Read the requirements and conceptualize the design
+[21-Nov-26] I added ReactionType in constants.py. It allows only like and dislike.
 [21-Nov-26] I added ReactionIn and CommentCreate in schemas.py. Neither has a user id field, so the author always comes from the token.
 [21-Nov-26] I created services.py with one function, ensure_post_open. It returns 409 when a post has expired. Reactions and comments both call it.
 [21-Nov-26] I built PUT /posts/{id}/reaction. It creates the reaction, switches it, or does nothing if the user repeats the same one. it uses PUT, because sending the same request twice gives the same result.
@@ -77,4 +77,22 @@
 [21-Nov-26] One old test had to change. test_post_with_naive_expiry expected a time without a timezone to be accepted. The new requirement says reject it, so I replaced it with a test that expects 422.
 [21-Nov-26] I wrote 22 new tests in test_expiry.py. The full suite passed: 104 tests with warnings treated as errors.
 [21-Nov-26] I ran a real server with a real clock. A post set to expire in 3 seconds showed Live, then Expired by itself. The Live and Expired filters split it correctly, and a repeat like and a new comment both returned 409.
-[21-Nov-26] 
+[21-Nov-26]
+
+### Most-active post
+
+[22-Nov-26] I read the requirements and the clarification first and wrote down the rules: only live posts, activity is likes plus dislikes, comments are not counted, and a live post with zero reactions can still win.
+[22-Nov-26] I decided to chose the path GET /topics/{topic}/most-active. The other option, /posts/most-active, would clash with /posts/{post_id}, because FastAPI would try to read the word most-active as a post id
+[22-Nov-26] I wrote one function in services.py, find_most_active_live_post_id. It counts the reactions of each live post in the topic and picks the winner in the database
+[22-Nov-26] I defined a subquery not a join that count the reactions. A join would drop posts with no reactions, and the clarification says those posts must be taken into account.
+[22-Nov-26] The result is sorted by three keys: most reactions first, then newest created_at, finally the lowest post_id. The first two sort downwards and the third sorts upwards.
+[22-Nov-26] I reused status_clause for the live check, and passed one value of now, so this endpoint and ?status=Live always agree on what live means.
+[22-Nov-26] I created an endpoint in the routers/topics.py. It always returns a list: one post, or an empty list when the topic has no live post. It never returns a 404 for an empty topic.
+[22-Nov-26] I reused load_post and to_post_out from posts.py, so the winner has exactly the same shape as any other post, with likes, dislikes, comments and status. I
+[22-Nov-26] I've design it so that topic name that is not Politics, Health, Sport or Tech returns 422, because the path value is checked against the TopicName enum.
+[22-Nov-26] Challenge: I received a 422 on /topics/tech/most-active due the fact that topic name is case sensitive, or it is not one of the four topics.
+[22-Nov-26] Challenge: I got 401 in /docs, after few munites I figure out the reason was Authorize was not clicked, or the token passed its 60 minutes. It works after I
+[22-Nov-26] Challenge: I got 401 in /docs, after few munites I figure out the reason was Authorize was not clicked, or the token passed its 60 minutes. It works after I clicked Authorize again and log in.
+[22-Nov-26] I wrote 22 tests in test_most_active.py. They cover empty answers, the list shape, likes and dislikes, comments not counting, zero reactions, both tie-breaks, expiry, topics and the token.
+[22-Nov-26] To make sure the tests really protect the rules, wI broke the code on purpose four ways: post_id sorted downwards, created_at sorted upwards, comments counted as activity, and the live check removed. Each break made at least one test fail.
+[22-Nov-26]
