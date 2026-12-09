@@ -94,5 +94,12 @@
 [22-Nov-26] Challenge: I got 401 in /docs, after few munites I figure out the reason was Authorize was not clicked, or the token passed its 60 minutes. It works after I
 [22-Nov-26] Challenge: I got 401 in /docs, after few munites I figure out the reason was Authorize was not clicked, or the token passed its 60 minutes. It works after I clicked Authorize again and log in.
 [22-Nov-26] I wrote 22 tests in test_most_active.py. They cover empty answers, the list shape, likes and dislikes, comments not counting, zero reactions, both tie-breaks, expiry, topics and the token.
-[22-Nov-26] To make sure the tests really protect the rules, wI broke the code on purpose four ways: post_id sorted downwards, created_at sorted upwards, comments counted as activity, and the live check removed. Each break made at least one test fail.
-[22-Nov-26]
+[22-Nov-26] To make sure the tests really protect the rules, I broke the code on purpose four ways: post_id sorted downwards, created_at sorted upwards, comments counted as activity, and the live check removed. Each break made at least one test fail.
+[22-Nov-26] Authors cannot react to their own posts, so a test with several reactions needed more users. I was getting a 403 error, so I had to 
+Add a make_user helper in the test file that registers and logs in carol and dave when needed.
+
+### API CONTRACT
+[09-Dec-26] Documented the API in /docs. Each request and response schema got descriptions and an example. Each endpoint got a summary. The 401, 403, 404 and 409 errors are listed on the endpoints that can return them, using a app/docs.py.
+[09-Dec-26] Updated the existing tests. Make sure Every login sends JSON with an email. Every reaction uses value. The login-by-username test was replaced.
+[09-Dec-26] Wrote api contract test in test_api_contract.py to check each contract endpoint and success code, the docs (summaries, examples, field descriptions, error codes).
+[09-Dec-26] Wrote a readme-api-reference.md file.

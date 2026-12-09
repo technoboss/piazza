@@ -1,5 +1,5 @@
-# Tests for expiry, UTC handling and the Live/Expired filter.
-# Cast: alice (auth_headers) writes posts; bob (other_auth_headers) reacts and comments.
+
+
 from datetime import datetime, timedelta, timezone
 
 from app.models import Post, Topic
@@ -33,8 +33,6 @@ def titles(client, headers, **params):
 # ====================== the expiry rule: current time >= expiry time ======================
 
 def test_post_is_expired_exactly_at_its_expiry_time(monkeypatch):
-    # Freeze "now" and test the boundary: equal counts as expired, one microsecond
-    # earlier does not.
     now = datetime(2030, 1, 1, 12, 0, 0)
     monkeypatch.setattr("app.services.utcnow", lambda: now)
     assert is_expired(Post(expires_at=now)) is True
@@ -49,7 +47,7 @@ def test_status_is_live_before_and_expired_after(client, db_session, auth_header
     assert client.get(f"/posts/{pid}", headers=auth_headers).json()["status"] == "Expired"
 
 
-# ====================== UTC and timezones ======================
+# ====================== UTC and timezones ==================================
 
 def test_expiry_with_z_suffix_is_accepted(client, auth_headers):
     z = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -103,7 +101,7 @@ def test_comment_and_user_timestamps_are_utc_with_z(client, auth_headers, other_
 
 def test_expired_post_keeps_its_reactions_and_comments(client, db_session, auth_headers, other_auth_headers):
     pid = make_post(client, auth_headers)
-    client.put(f"/posts/{pid}/reaction", json={"type": "like"}, headers=other_auth_headers)
+    client.put(f"/posts/{pid}/reaction", json={"value": "like"}, headers=other_auth_headers)
     client.post(f"/posts/{pid}/comments", json={"body": "before expiry"}, headers=other_auth_headers)
     expire(db_session, pid)
     body = client.get(f"/posts/{pid}", headers=other_auth_headers).json()
@@ -113,18 +111,17 @@ def test_expired_post_keeps_its_reactions_and_comments(client, db_session, auth_
 
 
 def test_repeating_the_same_reaction_on_an_expired_post_is_still_rejected(client, db_session, auth_headers, other_auth_headers):
-    # Clarification: expiry blocks even a repeat that would leave the counts unchanged.
     pid = make_post(client, auth_headers)
-    client.put(f"/posts/{pid}/reaction", json={"type": "like"}, headers=other_auth_headers)
+    client.put(f"/posts/{pid}/reaction", json={"value": "like"}, headers=other_auth_headers)
     expire(db_session, pid)
-    r = client.put(f"/posts/{pid}/reaction", json={"type": "like"}, headers=other_auth_headers)
+    r = client.put(f"/posts/{pid}/reaction", json={"value": "like"}, headers=other_auth_headers)
     assert r.status_code == 409
 
 
 def test_expired_post_rejects_new_reaction_and_comment(client, db_session, auth_headers, other_auth_headers):
     pid = make_post(client, auth_headers)
     expire(db_session, pid)
-    assert client.put(f"/posts/{pid}/reaction", json={"type": "dislike"}, headers=other_auth_headers).status_code == 409
+    assert client.put(f"/posts/{pid}/reaction", json={"value": "dislike"}, headers=other_auth_headers).status_code == 409
     assert client.post(f"/posts/{pid}/comments", json={"body": "late"}, headers=other_auth_headers).status_code == 409
 
 
@@ -191,7 +188,7 @@ def test_status_filter_needs_a_token(client):
 
 def test_filtered_expired_posts_still_show_their_counts_and_comments(client, db_session, auth_headers, other_auth_headers):
     pid = make_post(client, auth_headers, "history")
-    client.put(f"/posts/{pid}/reaction", json={"type": "dislike"}, headers=other_auth_headers)
+    client.put(f"/posts/{pid}/reaction", json={"value": "dislike"}, headers=other_auth_headers)
     client.post(f"/posts/{pid}/comments", json={"body": "kept"}, headers=other_auth_headers)
     expire(db_session, pid)
     post = client.get("/posts", params={"status": "Expired"}, headers=other_auth_headers).json()[0]

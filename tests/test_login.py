@@ -6,13 +6,13 @@ from app.config import settings
 from app.security import create_access_token
 
 
-# ---------- login ----------
+# --------------- login -------------------------------------- 
 
 def test_login_with_email_returns_token(client, registered_user):
     # Login by email returns a bearer token with a lifetime.
     response = client.post(
         "/auth/login",
-        data={"username": registered_user["email"], "password": registered_user["password"]},
+        json={"email": registered_user["email"], "password": registered_user["password"]},
     )
     assert response.status_code == 200
     body = response.json()
@@ -21,10 +21,32 @@ def test_login_with_email_returns_token(client, registered_user):
     assert body["expires_in"] == settings.access_token_expire_minutes * 60
 
 
-def test_login_with_username_also_works(client, registered_user):
+def test_login_with_a_username_is_no_longer_accepted(client, registered_user):
+    # "alice" is not an email address, so validation refuses it: 422.
     response = client.post(
         "/auth/login",
-        data={"username": registered_user["username"], "password": registered_user["password"]},
+        json={"email": registered_user["username"], "password": registered_user["password"]},
+    )
+    assert response.status_code == 422
+
+
+def test_login_with_form_data_is_rejected(client, registered_user):
+    response = client.post(
+        "/auth/login",
+        data={"username": registered_user["email"], "password": registered_user["password"]},
+    )
+    assert response.status_code == 422
+
+
+def test_login_missing_password_rejected(client, registered_user):
+    response = client.post("/auth/login", json={"email": registered_user["email"]})
+    assert response.status_code == 422
+
+
+def test_login_email_is_not_case_sensitive(client, registered_user):
+    response = client.post(
+        "/auth/login",
+        json={"email": registered_user["email"].upper(), "password": registered_user["password"]},
     )
     assert response.status_code == 200
 
@@ -33,7 +55,7 @@ def test_token_contains_user_and_future_expiry(client, registered_user):
     # Decode the token: it identifies the user and carries an expiry in the future.
     response = client.post(
         "/auth/login",
-        data={"username": registered_user["email"], "password": registered_user["password"]},
+        json={"email": registered_user["email"], "password": registered_user["password"]},
     )
     payload = jwt.decode(
         response.json()["access_token"], settings.secret_key, algorithms=[settings.algorithm]
@@ -44,7 +66,7 @@ def test_token_contains_user_and_future_expiry(client, registered_user):
 
 def test_login_wrong_password_rejected(client, registered_user):
     response = client.post(
-        "/auth/login", data={"username": registered_user["email"], "password": "wrong-password"}
+        "/auth/login", json={"email": registered_user["email"], "password": "wrong-password"}
     )
     assert response.status_code == 401
 
@@ -52,10 +74,10 @@ def test_login_wrong_password_rejected(client, registered_user):
 def test_login_unknown_user_gets_same_error(client, registered_user):
     # Same message as a wrong password, so registered emails cannot be guessed.
     wrong_pw = client.post(
-        "/auth/login", data={"username": registered_user["email"], "password": "wrong-password"}
+        "/auth/login", json={"email": registered_user["email"], "password": "wrong-password"}
     )
     unknown = client.post(
-        "/auth/login", data={"username": "nobody@example.com", "password": "whatever-123"}
+        "/auth/login", json={"email": "nobody@example.com", "password": "whatever-123"}
     )
     assert unknown.status_code == 401
     assert unknown.json() == wrong_pw.json()
@@ -64,17 +86,17 @@ def test_login_unknown_user_gets_same_error(client, registered_user):
 def test_login_response_hides_hash(client, registered_user):
     body = client.post(
         "/auth/login",
-        data={"username": registered_user["email"], "password": registered_user["password"]},
+        json={"email": registered_user["email"], "password": registered_user["password"]},
     ).json()
     assert "pwd_hash" not in body and "password" not in body
 
 
 # ---------- bearer token protection (via GET /auth/me) ----------
 
-def test_protected_route_with_valid_token(client, auth_headers):
+def test_protected_route_with_valid_token(client, auth_headers, registered_user):  
     response = client.get("/auth/me", headers=auth_headers)
     assert response.status_code == 200
-    assert response.json()["email"] == "alice@example.com"
+    assert response.json()["email"] == registered_user["email"]  
     assert "pwd_hash" not in response.json()
 
 

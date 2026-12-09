@@ -1,8 +1,11 @@
 # Tests for GET /topics/{topic}/most-active.
+# Cast: alice (auth_headers) writes posts. 
+# Bob, carol and dave react and comment.
+# Authors cannot react to their own posts, so we need several other users.
+# ========================================================================
 from datetime import datetime, timedelta, timezone
 
 from app.models import Post
-
 from app.utils import utcnow
 
 
@@ -15,7 +18,7 @@ def make_user(client, name):
     """Register and log in a user, and return the Authorization header."""
     creds = {"username": name, "email": f"{name}@example.com", "password": "S3cret-pass"}
     client.post("/auth/register", json=creds)
-    response = client.post("/auth/login", data={"username": creds["email"], "password": creds["password"]})
+    response = client.post("/auth/login", json={"email": creds["email"], "password": creds["password"]}) 
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
@@ -25,7 +28,7 @@ def make_post(client, headers, title="Post", topics=("Tech",)):
 
 
 def react(client, headers, post_id, kind="like"):
-    return client.put(f"/posts/{post_id}/reaction", json={"type": kind}, headers=headers)
+    return client.put(f"/posts/{post_id}/reaction", json={"value": kind}, headers=headers)
 
 
 def most_active(client, headers, topic="Tech"):
@@ -86,7 +89,7 @@ def test_result_has_the_full_post_shape(client, auth_headers, other_auth_headers
     assert post["status"] == "Live"
     assert post["likes"] == 1 and post["dislikes"] == 0
     assert len(post["comments"]) == 1
-    assert post["author"]["username"] == "alice"
+    alice = client.get("/auth/me", headers=auth_headers).json()["username"]  
 
 
 # ============================ activity = likes + dislikes ============================

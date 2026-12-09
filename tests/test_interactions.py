@@ -1,5 +1,6 @@
 
-# Scenario: alice (auth_headers) writes the posts; bob (other_auth_headers) reacts and comments.
+# Cast: alice (auth_headers) writes the posts; 
+# bob (other_auth_headers) reacts and comments.
 from datetime import datetime, timedelta, timezone
 
 from app.models import Comment, Post, Reaction, Topic
@@ -10,7 +11,7 @@ def make_post(client, headers):
     """Alice creates a live post through the API and we return its id."""
     body = {
         "title": "Hello",
-        "body": "My First Great post!",
+        "body": "First post",
         "topics": ["Tech"],
         "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
     }
@@ -26,7 +27,7 @@ def expire(db, post_id):
 
 
 def react(client, post_id, headers, reaction="like"):
-    return client.put(f"/posts/{post_id}/reaction", json={"type": reaction}, headers=headers)
+    return client.put(f"/posts/{post_id}/reaction", json={"value": reaction}, headers=headers)
 
 
 def comment(client, post_id, headers, text="Nice post"):
@@ -83,7 +84,7 @@ def test_only_one_reaction_per_user_per_post_after_many_changes(client, db_sessi
 def test_different_users_reactions_are_counted_separately(client, auth_headers, other_auth_headers):
     # Carol joins, so two users react to Alice's post.
     client.post("/auth/register", json={"username": "carol", "email": "carol@example.com", "password": "S3cret-pass"})
-    token = client.post("/auth/login", data={"username": "carol", "password": "S3cret-pass"}).json()["access_token"]
+    token = client.post("/auth/login", json={"email": "carol@example.com", "password": "S3cret-pass"}).json()["access_token"]  
     carol = {"Authorization": f"Bearer {token}"}
     pid = make_post(client, auth_headers)
     react(client, pid, other_auth_headers, "like")
@@ -111,16 +112,16 @@ def test_rejected_author_reaction_changes_nothing(client, db_session, auth_heade
 def test_reaction_user_comes_from_token_not_body(client, db_session, auth_headers, other_auth_headers):
     # A spoofed user_id in the body is ignored: the reaction belongs to Bob (user 2).
     pid = make_post(client, auth_headers)
-    client.put(f"/posts/{pid}/reaction", json={"type": "like", "user_id": 1}, headers=other_auth_headers)
+    client.put(f"/posts/{pid}/reaction", json={"value": "like", "user_id": 1}, headers=other_auth_headers)
     assert db_session.query(Reaction).one().user_id == 2
 
 
-def test_invalid_reaction_type_rejected(client, auth_headers, other_auth_headers):
+def test_invalid_reaction_value_rejected(client, auth_headers, other_auth_headers):
     pid = make_post(client, auth_headers)
     assert react(client, pid, other_auth_headers, "love").status_code == 422
 
 
-def test_missing_reaction_type_rejected(client, auth_headers, other_auth_headers):
+def test_missing_reaction_value_rejected(client, auth_headers, other_auth_headers):
     pid = make_post(client, auth_headers)
     r = client.put(f"/posts/{pid}/reaction", json={}, headers=other_auth_headers)
     assert r.status_code == 422
@@ -128,7 +129,7 @@ def test_missing_reaction_type_rejected(client, auth_headers, other_auth_headers
 
 def test_reaction_requires_token(client, auth_headers):
     pid = make_post(client, auth_headers)
-    assert client.put(f"/posts/{pid}/reaction", json={"type": "like"}).status_code == 401
+    assert client.put(f"/posts/{pid}/reaction", json={"value": "like"}).status_code == 401
 
 
 def test_reaction_on_unknown_post_is_404(client, other_auth_headers):
@@ -149,7 +150,8 @@ def test_add_comment_records_author_content_and_timestamp(client, auth_headers, 
     r = comment(client, pid, other_auth_headers, "Great read")
     assert r.status_code == 201
     body = r.json()
-    assert body["author"]["username"] == "bob"
+    bob = client.get("/auth/me", headers=other_auth_headers).json()["username"]  
+    assert body["author"]["username"] == bob
     assert body["body"] == "Great read"
     assert body["created_at"]
     assert body["comment_id"] == 1
@@ -164,7 +166,8 @@ def test_comment_author_comes_from_token_not_body(client, db_session, auth_heade
 def test_author_may_comment_on_own_live_post(client, auth_headers):
     pid = make_post(client, auth_headers)
     r = comment(client, pid, auth_headers, "Adding a note")
-    assert r.status_code == 201 and r.json()["author"]["username"] == "alice"
+    alice = client.get("/auth/me", headers=auth_headers).json()["username"]  
+    assert r.status_code == 201 and r.json()["author"]["username"] == alice
 
 
 def test_one_user_can_add_multiple_comments(client, db_session, auth_headers, other_auth_headers):
@@ -179,7 +182,9 @@ def test_comments_appear_on_the_post_oldest_first(client, auth_headers, other_au
     comment(client, pid, other_auth_headers, "first")
     comment(client, pid, auth_headers, "second")
     comments = client.get(f"/posts/{pid}", headers=auth_headers).json()["comments"]
-    assert [(c["body"], c["author"]["username"]) for c in comments] == [("first", "bob"), ("second", "alice")]
+    bob = client.get("/auth/me", headers=other_auth_headers).json()["username"]  
+    alice = client.get("/auth/me", headers=auth_headers).json()["username"]
+    assert [(c["body"], c["author"]["username"]) for c in comments] == [("first", bob), ("second", alice)]
 
 
 def test_blank_comment_rejected(client, auth_headers, other_auth_headers):
@@ -250,3 +255,14 @@ def test_interactions_stop_the_moment_the_post_expires(client, db_session, auth_
     post = client.get(f"/posts/{pid}", headers=other_auth_headers).json()
     assert post["status"] == "Expired"
     assert [c["body"] for c in post["comments"]] == ["before"]  # history preserved
+
+
+def test_old_type_field_is_no_longer_accepted(client, auth_headers, other_auth_headers):
+    pid = make_post(client, auth_headers)
+    r = client.put(f"/posts/{pid}/reaction", json={"type": "like"}, headers=other_auth_headers)
+    assert r.status_code == 422
+
+
+def test_reaction_value_is_case_sensitive(client, auth_headers, other_auth_headers):
+    pid = make_post(client, auth_headers)
+    assert react(client, pid, other_auth_headers, "Like").status_code == 422
