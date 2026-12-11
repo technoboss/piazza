@@ -103,3 +103,4 @@ Add a make_user helper in the test file that registers and logs in carol and dav
 [09-Dec-26] Updated the existing tests. Make sure Every login sends JSON with an email. Every reaction uses value. The login-by-username test was replaced.
 [09-Dec-26] Wrote api contract test in test_api_contract.py to check each contract endpoint and success code, the docs (summaries, examples, field descriptions, error codes).
 [09-Dec-26] Wrote a readme-api-reference.md file.
+[11-Dec-26] Re-wrote and organized the unit and api tests - Now have 105 tests in total
