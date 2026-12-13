@@ -1,11 +1,10 @@
-from pathlib import Path
-
 from sqlalchemy import create_engine, event  
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-# SQLite file piazza.db, stored next to this file (app/piazza.db).
-DATABASE_PATH = Path(__file__).resolve().parent / "piazza.db"
-DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+from app.config import settings  
+
+
+DATABASE_URL = settings.database_url
 
 engine = create_engine(
     DATABASE_URL,
@@ -13,8 +12,6 @@ engine = create_engine(
 )
 
 
-# SQLite ignores foreign keys by default and the setting is per connection, 
-# so it must be switched on each time.
 @event.listens_for(engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
     dbapi_connection.execute("PRAGMA foreign_keys = ON")

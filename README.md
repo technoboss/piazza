@@ -1,118 +1,186 @@
 # Piazza discussion app
 
----
-
-### 1. Short description
+## 1. Short description
 
 Piazza is a discussion platform where registered users publish posts by topic, react and comment. Expired posts remain readable but accept no further interactions.
 
-### 2. Technologies used
+## 2. Technologies used
 
-- Python and FastAPI.
-- Pydantic for validation.
-- SQLAlchemy and SQLite for data storage.
-- JWT bearer authentication.
-- pytest and FastAPI `TestClient`.
-- Docker and Docker Hub.
-- Google Cloud and Kubernetes.
+Python and FastAPI, Pydantic, SQLAlchemy and SQLite, JWT bearer authentication, pytest and FastAPI `TestClient`, Docker and Docker Hub, Google Cloud and Kubernetes.
 
-### 3. Prerequisites
+## 3. Prerequisites
 
-#### To develop and test locally
+- Python 3.13, pip and `venv` (check with `python --version`)
+- Git and a GitHub account
+- A `.env` file created from `.env.example`, with your own `SECRET_KEY`
+- To containerise: Docker Desktop (`docker --version`) and a Docker Hub account
+- To deploy on Google Kubernetes Engine: a Google Cloud project with billing and the Kubernetes Engine API enabled, the `gcloud` CLI signed in, and `kubectl` with the GKE auth plugin
 
-- Python 3.12 or newer (check with `python --version`)
-- pip and `venv` (included with Python)
-- Git, and a GitHub account to host the repository
-- A code editor, such as VS Code
-- Python packages, installed with `pip install -r requirements.txt`:
-  - fastapi, uvicorn
-  - sqlalchemy
-  - pydantic-settings
-  - pyjwt, pwdlib (password hashing)
-  - pytest, httpx, pytest-cov
-- SQLite is ships with Python or can be install globally on the host.
-
-#### Configuration
-
-- A `.env` file created from `.env.example`, with your a `SECRET_KEY`
-
-#### To containerise
-
-- Docker Desktop (check with `docker --version`)
-- A Docker Hub account, to push the image
-
-#### To deploy on Google Kubernetes Engine
-
-- A Google Cloud account with billing enabled, and a project
-- Google Cloud CLI (`gcloud`), signed in with `gcloud auth login`
-- `kubectl` and the GKE auth plugin (`gcloud components install kubectl gke-gcloud-auth-plugin`)
-- The Kubernetes Engine API enabled on the project
-
-#### Background knowledge
-
-- Basic Python, REST APIs and SQL
-- The command line
-
-### 4. Project File Structure
+## 4. Project file structure
 
 ```text
 piazza/
 ├── app/
-│   ├── routers/
-│   │   ├── __init__.py
-│   │   ├── auth.py
-│   │   └── posts.py
-│   ├── config.py
-│   ├── database.py
-│   ├── piazza.db
-│   ├── main.py
-│   ├── models.py
-│   ├── profile.py
-│   ├── schemas.py
-│   ├── security.py
-│   └── services.py
-|
-├── tests/
-│   └── conftest.py
+│   ├── routers/        auth.py, posts.py, interactions.py, topics.py
+│   ├── config.py       settings read from the environment
+│   ├── database.py     database engine and session
+│   ├── main.py         app start-up
+│   ├── models.py       database tables
+│   ├── schemas.py      request and response validation
+│   ├── security.py     password hashing and JWT
+│   ├── services.py     business rules
+│   └── (other helpers: constants, deps, docs, seed, utils)
+├── tests/              unit and API tests
+├── deploy/deploy.sh    replaces the container on the VM
+├── .github/workflows/  CI/CD pipeline
 ├── Dockerfile
-├── development-log.md
+├── .dockerignore
 ├── .env.example
-├── README.md
 ├── requirements.txt
-└── setup.sql
+├── db_setup.sql        schema documentation
+├── development-log.md
+└── README.md
 ```
 
-### 5. Commands to install dependencies.
+## 5. Install dependencies
 
-- python -m pip install -r requirements.txt
+```
+python -m venv .venv
+.venv\Scripts\activate          # Linux or macOS: source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-### 6. Commands to create the DB tables
+## 6. Create the database tables
 
-- SQLAlchemy reads models.py and builds the tables the async def lifespan(app: FastAPI) function at start-up in the main.py file
-- db_setup.sql file is not involve in the table creation it serves as db schema documentation
+Nothing to run. At start-up, `lifespan` in `app/main.py` creates the tables from `app/models.py` and adds the four topics. `db_setup.sql` is documentation only.
 
-### 7. Run all the tests
+## 7. Run all the tests
 
-- pytest -v
+```
+pip install pytest==9.1.1 httpx==0.28.1
+python -m pytest -v
+```
 
-### 8. Required configuration variables
+105 tests (35 unit, 70 API). Each test uses its own in-memory database, so `piazza.db` is never touched.
 
-- Find them in the .env.example files
+## 8. Configuration variables
 
-### 9. SQLite database location
+Copy `.env.example` to `.env` and edit it. Never commit `.env`.
 
-- app/piazza.db
+| Variable | Required | Meaning |
+|---|---|---|
+| `SECRET_KEY` | yes | Signs the login tokens. The app will not start without it. Generate one with `openssl rand -base64 48`. |
+| `DATABASE_URL` | no | SQLite file location. Default is `app/piazza.db`. |
+| `ALGORITHM` | no | JWT algorithm, default `HS256`. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | no | Token lifetime, default `60`. |
+| `DEFAULT_POST_LIFETIME_MINUTES` | no | Default post lifetime, default `60`. |
 
-### 10. Commands to run the application locally
+## 9. SQLite database location
 
-- uvicorn app.main:app --reload
+| Where | Location |
+|---|---|
+| Local run | `app/piazza.db` |
+| Docker and the GCP VM | `/data/piazza.db` in the container, on a mounted volume (`/opt/piazza/data` on the VM) |
 
-### 11. API documentation access.
+Set by `DATABASE_URL`. The image sets it to `sqlite:////data/piazza.db`.
 
-- http://127.0.0.1:8000/docs
+## 10. Run the application locally
 
-### 13. Docker build/run instructions
+```
+uvicorn app.main:app --reload
+```
 
-[the versioned Docker Hub image reference]
+Open http://localhost:8000/docs.
 
-### 14. Kubernetes deployment and cleanup instructions.
+## 11. API reference
+
+FastAPI generates the full documentation: Swagger UI at `/docs`, OpenAPI file at `/openapi.json`.
+
+**Authentication.** Register with `POST /auth/register`, log in with `POST /auth/login`, then send `Authorization: Bearer <access_token>` on every other request. In `/docs`, click Authorize and paste the token without the word Bearer. Tokens last 60 minutes. Registration, login, `/health` and the docs need no token.
+
+| Method | Endpoint | Purpose | Success |
+|---|---|---|---|
+| POST | `/auth/register` | Register a user | `201` |
+| POST | `/auth/login` | Log in | `200`, access token |
+| GET | `/auth/me` | The logged-in user | `200` |
+| GET | `/topics` | The four topics | `200` |
+| POST | `/posts` | Create a post | `201` |
+| GET | `/posts` | Browse posts, optional `topic`, `status`, `limit`, `offset` | `200`, list |
+| GET | `/posts/{post_id}` | One post | `200` |
+| PUT | `/posts/{post_id}/reaction` | Set or replace your like or dislike | `200` |
+| POST | `/posts/{post_id}/comments` | Add a comment | `201` |
+| GET | `/topics/{topic}/most-active` | Most active live post in a topic | `200`, list of zero or one |
+| GET | `/health` | Check the app is running | `200` |
+
+Topics are `Politics`, `Health`, `Sport` and `Tech`. `status` is `Live` or `Expired`.
+
+**Examples**
+
+```json
+POST /auth/register
+{ "email": "don@example.com", "password": "example-test-password" }
+
+201
+{ "user_id": 1, "username": "don", "email": "don@example.com", "registered_at": "2027-01-15T09:30:00Z" }
+```
+
+```json
+POST /auth/login
+{ "email": "don@example.com", "password": "example-test-password" }
+
+200
+{ "access_token": "eyJhbGciOiJIUzI1NiIs...", "token_type": "bearer", "expires_in": 3600 }
+```
+
+```json
+POST /posts          (expires_at must be in the future and carry a timezone)
+{ "title": "Cloud computing discussion", "body": "What are the advantages of containers?",
+  "topics": ["Tech"], "expires_at": "2027-06-01T12:00:00Z" }
+
+PUT /posts/1/reaction        (value is "like" or "dislike")
+{ "value": "like" }
+
+POST /posts/1/comments
+{ "body": "A comment" }
+```
+
+The most active post is the live post with the most likes plus dislikes (comments excluded). Ties go to the newest post. When the topic has no live post, the answer is `[]`.
+
+**Errors.** Every error has the form `{"detail": "message"}`.
+
+| Code | Meaning |
+|---|---|
+| `401` | Missing, invalid or expired token, or wrong login |
+| `403` | An author tried to react to their own post |
+| `404` | The post does not exist |
+| `409` | Email or username already registered, or the post has expired |
+| `422` | Invalid request data |
+
+On reactions the checks run in this order: post exists (`404`), post is live (`409`), you are not the author (`403`).
+
+## 12. Docker build and run instructions
+
+Image on Docker Hub: `mcurtisdon/piazza:v1.0.0`
+Digest: `sha256:<fill in from the pipeline run summary>`
+
+Build and run locally. The named volume keeps the database outside the container:
+
+```
+docker build -t mcurtisdon/piazza:v1.0.0 .
+docker run -d --name piazza -p 8000:8000 --env-file .env -v piazza-data:/data mcurtisdon/piazza:v1.0.0
+```
+
+Check it at http://localhost:8000/health.
+
+Deploy to the GCP VM: push to `main` (the pipeline deploys the image tagged with the commit SHA), or push a version tag:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The pipeline runs the tests, pushes the image to Docker Hub, runs `deploy/deploy.sh` on the VM and checks `/health`. Verify through the VM's address: `curl http://<VM_IP>/health`.
+
+## 13. Kubernetes deployment and cleanup instructions
+
+To be added in the GKE step.

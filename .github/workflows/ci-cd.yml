@@ -1,0 +1,101 @@
+# A push to main, or a version tag such as v1.0.0, trigger the following
+# in order and stops at the first failure:
+#   1. run the tests   2. build the image and push it to Docker Hub   3. deploy to the VM
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: mcurtisdon/piazza
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Run the tests
+        run: |
+          pip install -r requirements.txt pytest==9.1.1 httpx==0.28.1
+          python -m pytest -q
+
+      - uses: docker/login-action@v3
+        with:
+          username: mcurtisdon
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Choose the image tags
+        id: tags
+        run: |
+          TAGS="$IMAGE:$GITHUB_SHA"
+          DEPLOY_TAG="$GITHUB_SHA"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            if ! printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "Tag $GITHUB_REF_NAME is not in the form vX.Y.Z" >&2
+              exit 1
+            fi
+            TAGS="$TAGS,$IMAGE:$GITHUB_REF_NAME"
+            DEPLOY_TAG="$GITHUB_REF_NAME"
+          fi
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+          echo "deploy_tag=$DEPLOY_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+
+      - name: Show the image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          echo "Tags:   $TAGS"
+          echo "Digest: $DIGEST"
+          {
+            echo "### Image pushed"
+            echo "- Tags: \`$TAGS\`"
+            echo "- Digest: \`$DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy to the VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          IMAGE_TAG: ${{ steps.tags.outputs.deploy_tag }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key "$VM_USER@$VM_HOST" "IMAGE_TAG=$IMAGE_TAG bash -s" < deploy/deploy.sh
+
+      # Fails the run if the new version does not answer /health within a minute.
+      - name: Check the app is healthy
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          for attempt in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://$VM_HOST/health" || true)
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          exit 1

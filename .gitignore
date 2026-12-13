@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 *.db
 .env
+ssh-keys/
+piazza_deploy*
+.pytest_cache/
+

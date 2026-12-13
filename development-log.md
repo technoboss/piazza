@@ -100,7 +100,22 @@ Add a make_user helper in the test file that registers and logs in carol and dav
 
 ### API CONTRACT
 [09-Dec-26] Documented the API in /docs. Each request and response schema got descriptions and an example. Each endpoint got a summary. The 401, 403, 404 and 409 errors are listed on the endpoints that can return them, using a app/docs.py.
-[09-Dec-26] Updated the existing tests. Make sure Every login sends JSON with an email. Every reaction uses value. The login-by-username test was replaced.
+[09-Dec-26] Updated the existing tests. Make sure Every login sends JSON with an email. The login-by-username test was replaced.
 [09-Dec-26] Wrote api contract test in test_api_contract.py to check each contract endpoint and success code, the docs (summaries, examples, field descriptions, error codes).
 [09-Dec-26] Wrote a readme-api-reference.md file.
-[11-Dec-26] Re-wrote and organized the unit and api tests - Now have 105 tests in total
+[11-Dec-26] split the tests into tests/unit (35 tests) and tests/api (70 tests).
+[11-Dec-26] saved the full pytest output with the run date and generated the commit SHA.
+
+### Moving codes from local to cloud
+[13-Dec-26] Generate ssh keys on my local PC for Github
+[13-Dec-26] Setting up the VM with the public key in ~/.ssh/authorized_keys and also /opt/piazza/data folder where the DB files will live
+[13-Dec-26] On docker hub created a repo piazza and create an access token with Read and Write permission.
+[13-Dec-26] In GitHub, setting up repository variables and secrets
+[13-Dec-26] Make the VM ip static for the demo, So configured VPC network, will be release after demo.
+[13-Dec-26] create a ci-cd.yml file script to instruct GitHub what to do each time there a push to main
+[13-Dec-26] Create a Dockerfile and deploy.sh.
+[13-Dec-26] Now time to push the file and test the piazza pipeline
+[13-Dec-26] 
+[13-Dec-26]
+[13-Dec-26]
+[13-Dec-26]
