@@ -57,7 +57,7 @@ Nothing to run. At start-up, `lifespan` in `app/main.py` creates the tables from
 ## 7. Run all the tests
 
 ```
-pip install pytest==9.1.1 httpx==0.28.1
+python -m pip install -r requirements.txt
 python -m pytest -v
 ```
 
@@ -161,7 +161,7 @@ On reactions the checks run in this order: post exists (`404`), post is live (`4
 ## 12. Docker build and run instructions
 
 Image on Docker Hub: `mcurtisdon/piazza:v1.0.0`
-Digest: `sha256:<fill in from the pipeline run summary>`
+Digest:`sha256:sha256:3970c70d7facc261ecc61dcac498ffb63638ffef9de676d129f1803f1f5f38b7`
 
 Build and run locally. The named volume keeps the database outside the container:
 

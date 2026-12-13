@@ -19,7 +19,7 @@ from app import models
 from app.database import Base, get_db
 from app.main import app
 from app.seed import seed_topics
-from helpers import make_engine  # one shared engine builder, also used by the persistence test
+from helpers import make_engine 
 
 
 def pytest_collection_modifyitems(items):
@@ -50,7 +50,7 @@ def db_session():
 
 @pytest.fixture
 def client(db_session):
-    # Make every route use the test session instead of the real database.
+    # Make every route use the test session instead of the main DB.
     def override_get_db():
         yield db_session
 
