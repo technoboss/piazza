@@ -1,0 +1,10 @@
+# Non-secret settings. The app reads them as environment variables.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: piazza-config
+data:
+  DATABASE_URL: "sqlite:////data/piazza.db"
+  ALGORITHM: "HS256"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "60"

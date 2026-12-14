@@ -1,0 +1,13 @@
+# A disk that outlives the Pod. The SQLite file lives on it.
+# No storageClassName: GKE uses its default (a standard persistent disk).
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: piazza-data
+spec:
+  accessModes:
+    - ReadWriteOnce   # one node at a time, which suits one SQLite file
+  resources:
+    requests:
+      storage: 1Gi

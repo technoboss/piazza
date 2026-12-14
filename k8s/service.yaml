@@ -1,0 +1,13 @@
+# Gives the Pod a public address. GKE creates a load balancer and an external IP.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: piazza
+spec:
+  type: LoadBalancer
+  selector:
+    app: piazza
+  ports:
+    - port: 80          # the public port
+      targetPort: 8000  # the app's port inside the Pod

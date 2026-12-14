@@ -1,5 +1,4 @@
 
-.git
 .github
 **/.env
 **/*.db
@@ -11,3 +10,4 @@
 tests/
 test-evidence/
 deploy/
+k8s/

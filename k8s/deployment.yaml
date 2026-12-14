@@ -1,0 +1,64 @@
+
+# Recreate strategy: on an update the old Pod is stopped before
+# the new one starts, so two Pods never touch the SQLite file at the same time.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: piazza
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: piazza
+  template:
+    metadata:
+      labels:
+        app: piazza
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000    # makes the mounted disk writable by the app user
+      containers:
+        - name: piazza
+          image: mcurtisdon/piazza:v1.0.0     # change this tag for an update
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: piazza-config
+          env:
+            - name: SECRET_KEY     # comes from the Secret, never from a file in Git
+              valueFrom:
+                secretKeyRef:
+                  name: piazza-secret
+                  key: SECRET_KEY
+          volumeMounts:
+            - name: data
+              mountPath: /data            
+          readinessProbe:                    
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:            
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 250m
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: piazza-data

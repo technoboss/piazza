@@ -117,5 +117,7 @@ Add a make_user helper in the test file that registers and logs in carol and dav
 [13-Dec-26] Now time to push the file and test the piazza pipeline
 [13-Dec-26] The first push return an error in GitHub Action, so some TSHOOT is needed.
 [13-Dec-26] Found it: The deploys failed because the workflow installed pytest==9.1.1 while requirements.txt already pinned pytest==9.2.0, so pip could not satisfy two versions of the same package.
+[13-Dec-26] added versioning v1.0.0 to the docker image 
 [13-Dec-26] Now moved to Kubernetes deployment 
-[13-Dec-26]
+[14-Dec-26] Created four manifest files configmap.yaml, pvc.yaml, deployment.yaml and service.yaml
+[14-Dec-26] Push the files in GitHub repo

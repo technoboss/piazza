@@ -156,7 +156,7 @@ The most active post is the live post with the most likes plus dislikes (comment
 | `409` | Email or username already registered, or the post has expired |
 | `422` | Invalid request data |
 
-On reactions the checks run in this order: post exists (`404`), post is live (`409`), you are not the author (`403`).
+On reactions the checks run in this order: post exists (`404`), post is live (`409`), not the author (`403`).
 
 ## 12. Docker build and run instructions
 
@@ -183,4 +183,51 @@ The pipeline runs the tests, pushes the image to Docker Hub, runs `deploy/deploy
 
 ## 13. Kubernetes deployment and cleanup instructions
 
-To be added in the GKE step.
+The manifests live in `k8s/`: a Deployment (one replica, `Recreate` strategy), a LoadBalancer Service, a PersistentVolumeClaim mounted at `/data` (the SQLite location) and a ConfigMap. The JWT secret is a Kubernetes Secret created by a command. It is never committed.
+
+Run these in Google Cloud Shell. Replace `<PROJECT_ID>` with Google Cloud project ID, `<REGION>` with region (for example `europe-west2`) and `<DOCKERHUB_USER>` with a Docker Hub username. The image name in `k8s/deployment.yaml` must also use Docker Hub username.
+
+Create the cluster and deploy `v1.0.0`:
+
+```
+gcloud config set project <PROJECT_ID>
+gcloud services enable container.googleapis.com
+gcloud container clusters create-auto piazza-cluster --region <REGION>
+gcloud container clusters get-credentials piazza-cluster --region <REGION>
+
+kubectl create secret generic piazza-secret --from-literal=SECRET_KEY="$(openssl rand -base64 48 | tr -d '\n')"
+kubectl apply -f k8s/
+kubectl get service piazza -w
+```
+
+When `EXTERNAL-IP` appears, check `http://<EXTERNAL_IP>/health` and `http://<EXTERNAL_IP>/docs`.
+
+Replace the Pod, then read a post again from the new Pod:
+
+```
+kubectl delete pod -l app=piazza
+kubectl get pods -w
+```
+
+Update to the second image: set `version="1.0.1"` in `app/main.py`, push to `main`, push the tag `v1.0.1`, change the image line in `k8s/deployment.yaml` to `<DOCKERHUB_USER>/piazza:v1.0.1`, then:
+
+```
+kubectl apply -f k8s/deployment.yaml
+kubectl rollout status deployment/piazza
+```
+
+Record the image digest of the running Pod:
+
+```
+kubectl get pod -l app=piazza -o jsonpath='{.items[0].status.containerStatuses[0].imageID}'
+```
+
+Clean up :
+
+```
+kubectl delete -f k8s/
+kubectl delete secret piazza-secret
+gcloud container clusters delete piazza-cluster --region <REGION>
+```
+
+With one replica and SQLite, the API is briefly unavailable during an update, writes go through a single writer, and the app cannot scale out to more replicas.
