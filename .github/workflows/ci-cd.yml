@@ -1,6 +1,7 @@
-# A push from local to main, or a version tag such as v1.0.0, trigger the following
+# A push to main, or a version tag such as v1.0.0, does the following
 # in order and stops at the first failure:
 #   1. run the tests   2. build the image and push it to Docker Hub   3. deploy to the VM
+# Every image gets an explicit tag: the commit SHA, plus the version when a tag was pushed.
 
 name: Deploy
 
@@ -29,7 +30,7 @@ jobs:
 
       - name: Run the tests
         run: |
-          pip install -r requirements.txt 
+          pip install -r requirements.txt
           python -m pytest -q
 
       - uses: docker/login-action@v3
