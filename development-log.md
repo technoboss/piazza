@@ -121,3 +121,10 @@ Add a make_user helper in the test file that registers and logs in carol and dav
 [13-Dec-26] Now moved to Kubernetes deployment 
 [14-Dec-26] Created four manifest files configmap.yaml, pvc.yaml, deployment.yaml and service.yaml
 [14-Dec-26] Push the files in GitHub repo
+[14-Dec-26] From cloud shell, will clone a copy of the github repo
+[14-Dec-26] Will create an Autopilot cluster where Google manages the machines.
+[14-Dec-26]
+[14-Dec-26]
+[14-Dec-26]
+[14-Dec-26]
+[14-Dec-26]
