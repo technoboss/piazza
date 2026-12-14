@@ -126,5 +126,5 @@ Add a make_user helper in the test file that registers and logs in carol and dav
 [14-Dec-26] Deploy version v1.0.0, first create a secret, then creates the ConfigMap, the volume claim, the Deployment and the Service in the cluster.
 [14-Dec-26] Gathering my evidences of working app 
 [14-Dec-26] update to a second versioned image to v1.0.1 in main.py file
-[14-Dec-26]
+[14-Dec-26] Cleaning the GKE deployment.
 [14-Dec-26]
