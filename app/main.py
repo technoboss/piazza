@@ -25,7 +25,7 @@ app = FastAPI(
     title="Piazza",
     description="A discussion platform: registered users publish posts by topic, react and comment. "
                 "Expired posts stay readable but accept no further interactions.",  
-    version="1.0.0",  
+    version="1.0.1",  
     lifespan=lifespan,
 )
 
